@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "https://deno.land/std@0.168.0/http/server.ts": "./stub_servidor.ts",
+    "https://deno.land/x/xhr@0.1.0/mod.ts": "./stub_vazio.ts",
+    "https://esm.sh/@supabase/supabase-js@2.80.0": "./stub_supabase.ts",
+    "https://esm.sh/@supabase/supabase-js@2.7.1": "./stub_supabase.ts"
+  }
+}

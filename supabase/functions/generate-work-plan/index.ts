@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
+import { denyOverQuota, requireUser } from '../_shared/auth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -22,6 +23,13 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+
+  const userId = await requireUser(
+    req,
+    createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!),
+    corsHeaders,
+  );
+  if (userId instanceof Response) return userId;
 
   try {
     const { automations } = await req.json() as { automations: AutomationSuggestion[] };
@@ -104,6 +112,10 @@ REQUISITOS:
 - Inclua atividades concretas e mensuráveis
 - Mantenha o prazo realista entre 3-60 dias úteis
 - Foque em benefícios práticos e mensuráveis`;
+
+    // Cota do usuário do token, cobrada aqui: o app não precisa (nem deve) cobrar.
+    const overQuota = await denyOverQuota(supabase, 'check_and_increment_plan_usage', userId, corsHeaders);
+    if (overQuota) return overQuota;
 
     const planResponse = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
