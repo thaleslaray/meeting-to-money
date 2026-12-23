@@ -19,5 +19,13 @@ const zera = await as(db, 'authenticated', ANA, `update usage_limits set diagnos
 check('usuário não zera o contador', nega(zera) || zera.rows?.length === 0);
 check('usuário vê o próprio uso', (await as(db, 'authenticated', ANA, `select 1 from usage_limits`)).rows?.length === 1);
 
+for (const [role, sub] of [['anon', null], ['authenticated', ANA]]) {
+  check(`${role}: não consome cota de plano`, nega(await as(db, role, sub, `select check_and_increment_plan_usage('${BIA}')`)));
+}
+const plano = () => as(db, 'service_role', null, `select check_and_increment_plan_usage('${BIA}') r`);
+check('servidor cobra um plano', (await plano()).rows?.[0].r.current === 1);
+await db.exec(`update usage_limits set work_plans_count = 300 where user_id='${BIA}'`).catch(() => {});
+check('plano acima do teto é recusado', (await plano()).rows?.[0].r.allowed === false);
+
 console.log(falhas ? `${falhas} falha(s)` : 'tudo certo');
 process.exit(falhas ? 1 : 0);

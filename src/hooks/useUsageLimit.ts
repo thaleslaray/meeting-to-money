@@ -41,13 +41,3 @@ export const useUsageLimit = () => {
     enabled: !!user,
   });
 };
-
-export const checkAndIncrementUsage = async (userId: string): Promise<UsageLimit> => {
-  const { data, error } = await supabase.rpc('check_and_increment_usage', {
-    p_user_id: userId,
-  });
-
-  if (error) throw error;
-
-  return data as unknown as UsageLimit;
-};

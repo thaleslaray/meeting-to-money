@@ -16,7 +16,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCreateDiagnostic } from "@/hooks/useCreateDiagnostic";
 import { useUpdateDiagnostic } from "@/hooks/useUpdateDiagnostic";
-import { checkAndIncrementUsage } from "@/hooks/useUsageLimit";
 import { AutomationSuggestion } from "@/types/database";
 import { supabase } from "@/integrations/supabase/client";
 import { diagnosticInputSchema, sanitizeInput } from "@/lib/validation";
@@ -182,19 +181,6 @@ const NewDiagnostic = () => {
     setIsAnalyzing(true);
 
     try {
-      // Verificar limite de uso
-      const usageCheck = await checkAndIncrementUsage(user.id);
-      
-      if (!usageCheck.allowed) {
-        toast({
-          title: "Limite atingido",
-          description: `Você atingiu o limite de ${usageCheck.limit} diagnósticos por mês. O limite será reiniciado no próximo mês.`,
-          variant: "destructive",
-        });
-        setIsAnalyzing(false);
-        return;
-      }
-
       // Chamar IA real para gerar sugestões
       console.log('Chamando edge function analyze-diagnostic...');
       const { data: aiResponse, error: aiError } = await supabase.functions.invoke('analyze-diagnostic', {
@@ -203,6 +189,16 @@ const NewDiagnostic = () => {
           sector: sanitizeInput(sector)
         }
       });
+
+      // A cota é cobrada no servidor; 429 = limite do mês
+      if (aiError?.context?.status === 429) {
+        toast({
+          title: "Limite atingido",
+          description: "Você atingiu o limite de diagnósticos do mês. O limite será reiniciado no próximo mês.",
+          variant: "destructive",
+        });
+        return;
+      }
 
       if (aiError) {
         console.error('Erro na edge function:', aiError);
